@@ -85,9 +85,9 @@ footer{text-align:center;padding:10px 16px 16px;margin:0 auto auto;max-width:520
 <footer>Appui court : petit jet. Appui long : grand jet. Puis laisse les anneaux retomber.<div id="app-updates"></div></footer>
 
 <script>
-const APP_RELEASE="1.1.1";
+const APP_RELEASE="1.1.2";
 const APP_DATE="2026-12-26";
-const APP_VERSION="202612261346";
+const APP_VERSION="202612261349";
 </script>
 <script>{
 // --- physique (monde de 360 x 440) ---
@@ -190,32 +190,30 @@ addEventListener('keydown',e=>{const i=which(e);if(i>=0){e.preventDefault();if(!
 addEventListener('keyup',e=>{const i=which(e);if(i>=0)press(i,false)});
 addEventListener('blur',()=>{press(0,false);press(1,false)});
 // --- musique : L'Entrée des gladiateurs, Julius Fučík, 1897 ---
-const BOUCLE=47.1429,SON='anneaux-son';
-let son=true,ac,piste,tampon,prep,pret=false;try{son=localStorage.getItem(SON)!=='0'}catch{}
+// Lecteur <audio> et non Web Audio : sur iPad et iPhone, le mode silencieux coupe Web Audio.
+const SON='anneaux-son',air=new Audio();air.loop=true;air.preload='auto';
+let son=true,prep,charge=false,pret=false;try{son=localStorage.getItem(SON)!=='0'}catch{}
+try{navigator.audioSession.type='playback'}catch{}
 const etat=()=>$('son').setAttribute('aria-pressed',son),pause=ms=>new Promise(f=>setTimeout(f,ms));
-const contexte=()=>ac??=new(window.AudioContext||window.webkitAudioContext)();
 const preparer=()=>prep??=(async()=>{
-  const q=await fetch('musique.mp3');if(!q.ok)throw 0;
+  const q=await fetch('musique.mp3?v=2');if(!q.ok)throw 0;
   const lu=q.body.getReader(),m=[];let n=0;
-  for(;;){const e=await lu.read();if(e.done)break;m.push(e.value);n+=e.value.length;$('barre').style.width=Math.min(100,n/602533*100)+'%'}
-  tampon=await contexte().decodeAudioData(await new Blob(m).arrayBuffer());
+  for(;;){const e=await lu.read();if(e.done)break;m.push(e.value);n+=e.value.length;$('barre').style.width=Math.min(100,n/815065*100)+'%'}
+  air.src=URL.createObjectURL(new Blob(m,{type:'audio/mpeg'}));charge=true;
 })().catch(()=>{prep=null});
-function musique(){ // sans geste préalable, la plupart des navigateurs laissent le contexte en pause
-  if(!son)return;
-  if(contexte().state!=='running')ac.resume().catch(()=>{});
-  if(piste)return;
-  if(!tampon){preparer().then(()=>{if(tampon)musique()});return}
-  piste=ac.createBufferSource();const v=ac.createGain();
-  piste.buffer=tampon;piste.loop=true;piste.loopStart=1;piste.loopEnd=1+BOUCLE;v.gain.value=.5;piste.connect(v).connect(ac.destination);piste.start();
+// rend true si le son part vraiment ; sans geste préalable, la plupart des navigateurs refusent
+function musique(){
+  if(!son)return Promise.resolve(false);
+  if(!charge)return preparer().then(()=>charge&&son?air.play().then(()=>true):false).catch(()=>false);
+  return air.paused?air.play().then(()=>true,()=>false):Promise.resolve(true);
 }
 // écran de chargement : le jeu ne s'ouvre qu'avec la musique prête
 const entrer=()=>{if(!pret)return;musique();$('intro').hidden=true};
 async function ouvrir(){
   if(son){
     await Promise.race([preparer(),pause(20000)]); // réseau trop lent : on joue sans attendre
-    if(tampon){
-      await Promise.race([ac.resume().catch(()=>{}),pause(300)]);
-      if(ac.state!=='running'){pret=true;$('attente').hidden=true;$('jouer').hidden=false;$('jouer').focus({preventScroll:true});return}
+    if(charge&&!await Promise.race([musique(),pause(1500)])){
+      pret=true;$('attente').hidden=true;$('jouer').hidden=false;$('jouer').focus({preventScroll:true});return;
     }
   }
   pret=true;entrer();
@@ -224,8 +222,8 @@ $('intro').addEventListener('click',entrer);
 addEventListener('keydown',()=>{if(!$('intro').hidden)entrer()});
 for(const b of BT)for(const n of['pointerdown','pointerup'])b.addEventListener(n,musique);
 addEventListener('keydown',e=>{if(which(e)>=0)musique()});
-$('son').addEventListener('click',()=>{son=!son;try{localStorage.setItem(SON,son?1:0)}catch{}etat();son?musique():ac?.suspend()});
-document.addEventListener('visibilitychange',()=>{if(ac&&son)document.hidden?ac.suspend():ac.resume().catch(()=>{})});
+$('son').addEventListener('click',()=>{son=!son;try{localStorage.setItem(SON,son?1:0)}catch{}etat();son?musique():air.pause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)air.pause();else if($('intro').hidden)musique()});
 etat();
 function win(){
   press(0,false);press(1,false);
@@ -271,7 +269,7 @@ async function enter(){
   const s=clean(location.hash)||keep(),e=s?await unlock(s):'';
   if(!open){$('lock').hidden=false;$('err').textContent=e}
 }
-$('lf').addEventListener('submit',async e=>{e.preventDefault();if(son)contexte().resume().catch(()=>{});$('err').textContent=await unlock(clean($('code').value))});
+$('lf').addEventListener('submit',async e=>{e.preventDefault();$('err').textContent=await unlock(clean($('code').value))});
 addEventListener('hashchange',enter);
 window.APP_UPDATE_BAR_OK=()=>!open||!started||done;
 reset();enter();

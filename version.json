@@ -1,8 +1,8 @@
 {
-  "v": "202612261346",
-  "version": "1.1.1",
+  "v": "202612261349",
+  "version": "1.1.2",
   "date": "2026-12-26",
   "notes": [
-    "La musique démarre dès l'ouverture du jeu, après un court écran de chargement."
+    "La musique s'entend aussi sur iPad et iPhone en mode silencieux."
   ]
 }
