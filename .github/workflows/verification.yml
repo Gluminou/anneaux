@@ -1,0 +1,32 @@
+name: Vérification
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # Aucune génération rejouable ici : photo.enc dépend d'une photo et d'un code
+      # qui ne sont volontairement pas dans ce dépôt public.
+      # check-common.mjs n'est pas lancé : ce jeu s'ouvre avec un lien secret et non
+      # avec une clé GitHub, exception décidée pour que des amis puissent jouer.
+
+      - name: Aucune photo en clair dans le dépôt
+        run: |
+          if git ls-files | grep -iE '\.(jpe?g|heic|webp)$'; then echo "Photo en clair commitée"; exit 1; fi
+
+      - name: Installer le navigateur
+        run: |
+          npm install --no-save 'playwright@^1'
+          npx playwright install --with-deps chromium
+
+      - name: Syntaxe, versions, chargement et fichiers manquants
+        run: node .github/verify.mjs .

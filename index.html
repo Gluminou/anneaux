@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Anneaux dans l'eau</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Petit jeu d'adresse : enfile les six anneaux.">
+<meta property="og:title" content="Anneaux dans l'eau">
+<meta property="og:description" content="Petit jeu d'adresse : enfile les six anneaux.">
+<meta property="og:image" content="https://gluminou.github.io/anneaux/icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Anneaux">
+<meta name="theme-color" content="#0768c9">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#0768c9,#06264f);--bg2:light-dark(#0a86e6,#0a3a74)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(circle at 50% 40%,var(--bg2),var(--bg) 75%);color:#fff;font:500 16px/1.4 Fredoka,"Arial Rounded MT Bold",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden auto;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;cursor:pointer;touch-action:none}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body class="locked">
+
+<style>
+#lock{position:fixed;inset:0;z-index:5;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;background:var(--bg)}
+#lock[hidden],.locked>:not(#lock):not(script):not(style){display:none!important}
+#lock img{width:112px;border-radius:26px}
+#lock p{margin:0;max-width:300px}
+#lock form{display:grid;gap:10px;width:min(300px,86vw)}
+#lock label{font-size:15px}
+#lock input{font:inherit;min-height:48px;padding:0 14px;border:0;border-radius:14px;background:#fff;color:#0b2a55;-webkit-user-select:text;user-select:text}
+#lock input:focus-visible{outline:3px solid #ffd21f}
+#err:empty{display:none}
+</style>
+<section id="lock" hidden><img src="icon-192.png" alt="" width="112" height="112"><h1>Anneaux dans l'eau</h1><p>Ce jeu est privé. Ouvre-le avec le lien complet qu'on t'a envoyé, ou colle ce lien ici.</p>
+<form id="lf"><label for="code">Lien ou code</label><input id="code" autocomplete="off" autocapitalize="off" spellcheck="false" required><button class="pill">Ouvrir le jeu</button></form><p id="err" role="alert"></p></section>
+
+<style>
+header{display:flex;align-items:center;gap:14px;padding:12px 16px;width:100%;max-width:520px;margin:auto auto 0}
+h1{font-size:22px;font-weight:600;line-height:1.05;margin:0;flex:1}
+header b{font-weight:600;font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill{min-height:44px;padding:0 18px;border:0;border-radius:22px;background:#ffd21f;color:#3a2500;font-weight:600}
+</style>
+<header><h1>Anneaux dans l'eau</h1><b id="count">0 / 6</b><b id="time">0 s</b></header>
+
+<style>
+main{min-height:330px;flex:0 1 min(640px,calc(116vw + 140px));container-type:size;display:grid;place-items:center;padding:0}
+.toy{width:min(100cqw - 32px,440px,(100cqh - 145px)*.87)}
+.tank{position:relative;margin:0 4%;border:5px solid #d9f7ff;border-bottom:0;border-radius:26px 26px 0 0;overflow:hidden;background:#7fe3f5;box-shadow:inset 0 0 0 3px #ffffff80}
+canvas{display:block;width:100%;aspect-ratio:9/11}
+.base{height:112px;border-radius:20px 20px 12px 12px;background:linear-gradient(#ff5a5f,#dd2436);border-top:5px solid #ff9a98;display:flex;justify-content:space-around;align-items:center}
+.foot{height:18px;margin:-6px -6px 0;border-radius:6px 6px 14px 14px;background:linear-gradient(#1f63e0,#0b3aa0);box-shadow:0 12px 0 #00000026}
+.jet{width:84px;height:84px;border:0;border-radius:50%;background:radial-gradient(circle at 38% 32%,#fff3a0 0 8%,#ffd21f 34%,#f5b000);box-shadow:0 8px 0 #c47f00,0 11px 0 4px #a5142688}
+.jet.on{transform:translateY(6px);box-shadow:0 2px 0 #c47f00,0 5px 0 4px #a5142688}
+#win{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;background:#053c80d9;text-align:center;padding:16px}
+.alt{background:#fff;color:#0b3aa0}#msg{-webkit-user-select:text;user-select:text;overflow-wrap:anywhere;font-size:15px;max-width:300px}
+#win[hidden]{display:none}#win strong{font-size:44px;line-height:1.05;font-weight:600}
+footer{text-align:center;padding:10px 16px 16px;margin:0 auto auto;max-width:520px}
+</style>
+<main><div class="toy">
+  <div class="tank"><canvas id="cv" role="img" aria-label="Bac d'eau, six anneaux et une tige"></canvas>
+    <div id="win" hidden aria-live="polite"><strong>Bravo !</strong><span id="score"></span><button class="pill" id="again">Rejouer</button><button class="pill alt" id="dare">Défier un ami</button><span id="msg" aria-live="polite"></span></div></div>
+  <div class="base"><button class="jet" id="jl" aria-label="Jet de gauche"></button><button class="jet" id="jr" aria-label="Jet de droite"></button></div>
+  <div class="foot"></div>
+</div></main>
+<footer>Appui court : petit jet. Appui long : grand jet. Puis laisse les anneaux retomber.<div id="app-updates"></div></footer>
+
+<script>
+const APP_RELEASE="1.0.0";
+const APP_DATE="2026-12-26";
+const APP_VERSION="202612261326";
+</script>
+<script>{
+// --- physique (monde de 360 x 440) ---
+const W=360,H=440,R=44,N=6,TIP=200,PX=120,JETS=[52,308],LAT=[550,1050];
+const COL=[['#ff4b4b','#b81226'],['#ffd21f','#c78500'],['#5fd62f','#2b8a10']];
+const floorY=x=>H-44+30*Math.min(1,Math.abs(x-180)/140);
+let rings,stack=0,pump,held,power,bub,t,started,done;
+function reset(){
+  rings=Array.from({length:N},(_,i)=>({x:i%2?308-i*7:52+i*7,y:H-60-i*16,vx:0,vy:0,a:0,s:Math.random()*6,c:i%3,peg:0,n:0}));
+  stack=0;pump=[1,1];held=[false,false];power=[0,0];bub=[];t=0;started=done=false;
+}
+function step(d){
+  if(started&&!done)t+=d;
+  for(const i of[0,1]){
+    const go=held[i]&&pump[i]>0;
+    pump[i]=held[i]?Math.max(0,pump[i]-d/.42):Math.min(1,pump[i]+d*3);
+    power[i]+=((go?1:0)-power[i])*Math.min(1,d*22);
+    if(go&&Math.random()<d*70)bub.push({x:JETS[i]+Math.random()*16-8,y:H-16,vx:(i?-1:1)*(40+Math.random()*90),vy:-200-Math.random()*200,r:2+Math.random()*5});
+  }
+  for(const r of rings){
+    if(r.peg){ // enfilé : glisse jusqu'à la pile
+      const y=330-r.n*15;
+      r.x+=(PX-r.x)*Math.min(1,d*12);r.y=Math.min(y,r.y+d*130);r.a*=1-Math.min(1,d*8);continue;
+    }
+    let wx=0,wy=0;const up=H-r.y;
+    for(const i of[0,1]){
+      const k=i?-1:1,cx=JETS[i]+k*up*.35,s=34+up*.22,f=power[i]*Math.exp(-(((r.x-cx)/s)**2))*Math.max(0,1-up/260);
+      wy-=2800*f;wx+=k*LAT[i]*f;
+    }
+    r.s+=d*(1+Math.abs(r.vy)*.02);
+    const g=165,py=r.y,fl=floorY(r.x)-9,rest=r.y>fl-2;
+    r.vx+=((wx-r.vx)*2.2+(rest?0:Math.sin(r.s*1.7)*60))*d;
+    r.vy+=((wy-r.vy)*2.2+g)*d;
+    if(rest)r.vx+=(r.x<180?-1:1)*110*d; // le fond en pente ramène vers les jets
+    for(const o of rings)if(o!==r&&!o.peg){
+      const dx=(r.x-o.x)/66,dy=(r.y-o.y)/17,q=dx*dx+dy*dy;
+      if(q<1){const p=(1-q)*500*d;r.vx+=(dx||.01)*p;r.vy+=(dy||.01)*p}
+    }
+    r.x+=r.vx*d;r.y+=r.vy*d;
+    if(r.x<R+6){r.x=R+6;r.vx=Math.abs(r.vx)*.5}
+    if(r.x>W-R-6){r.x=W-R-6;r.vx=-Math.abs(r.vx)*.5}
+    if(r.y<40){r.y=40;r.vy=Math.abs(r.vy)*.3}
+    const f2=floorY(r.x)-9;if(r.y>f2){r.y=f2;r.vy=Math.min(0,r.vy)}
+    r.a+=((rest?0:Math.sin(r.s)*.35)-r.a)*Math.min(1,d*5);
+    if(r.vy>0&&py<TIP&&r.y>=TIP&&Math.abs(r.x-PX)<R*.62){r.peg=1;r.n=stack++}
+  }
+  for(const b of bub){b.vx*=1-2*d;b.vy+=(-70-b.vy)*2*d;b.x+=b.vx*d;b.y+=b.vy*d}
+  bub=bub.filter(b=>b.y>30);
+  if(!done&&stack===N){done=true;return true}
+}
+// --- dessin ---
+const $=i=>document.getElementById(i),cv=$('cv'),c=cv.getContext('2d');
+const deco=Array.from({length:16},()=>({x:Math.random()*W,y:Math.random()*H,r:1.5+Math.random()*3.5}));
+function bubble(b){c.beginPath();c.arc(b.x,b.y,b.r,0,7);c.fillStyle='#ffffff40';c.fill();c.lineWidth=1.2;c.strokeStyle='#ffffffd0';c.stroke()}
+function ring(r,from,to){
+  const ry=r.peg?11:11+4*Math.sin(r.s*.8),[m,k]=COL[r.c];
+  c.save();c.translate(r.x,r.y);c.rotate(r.a);
+  const arc=(w,s,dy,a=from,b=to)=>{c.beginPath();c.ellipse(0,dy,R-6,ry,0,a,b);c.lineWidth=w;c.strokeStyle=s;c.stroke()};
+  c.lineCap='butt';arc(12,k,1.5);arc(10,m,0);c.lineCap='round';
+  if(from<Math.PI*1.2&&to>Math.PI*1.2)arc(2.5,'#ffffffb0',-2.5,Math.PI*1.1,Math.PI*1.45);
+  c.restore();
+}
+// contour de la tige dans la photo : elle est redessinée entre l'arrière et l'avant des anneaux
+const TIGE=[[97,370],[94,343],[93,333],[94,320],[96,303],[98,273],[98,247],[97,217],[99,207],[106,202],[117,200],[128,203],[135,210],[138,220],[140,237],[143,260],[144,280],[146,307],[149,333],[153,353],[155,370]];
+const layer=()=>{const e=document.createElement('canvas');e.width=1080;e.height=1320;const q=e.getContext('2d');q.scale(3,3);return[e,q]};
+const [bg,bq]=layer(),[fg,fq]=layer(),photo=new Image();
+photo.onload=()=>{
+  bq.drawImage(photo,0,0,W,H);
+  const g=bq.createLinearGradient(0,0,0,H);g.addColorStop(0,'#5fe0f524');g.addColorStop(1,'#0a86d042');bq.fillStyle=g;bq.fillRect(0,0,W,H);
+  bq.fillStyle='#ffffff14';for(const x of[70,170,270]){bq.beginPath();bq.moveTo(x,26);bq.lineTo(x+34,26);bq.lineTo(x-10,H);bq.lineTo(x-80,H);bq.fill()}
+  fq.beginPath();TIGE.forEach((p,i)=>{const n=TIGE[i+1]||p;i?fq.quadraticCurveTo(p[0],p[1],(p[0]+n[0])/2,(p[1]+n[1])/2):fq.moveTo(p[0],p[1])});
+  fq.closePath();fq.clip();fq.drawImage(bg,0,0,W,H);
+};
+let now=0;
+function draw(){
+  const k=cv.width/W;c.setTransform(k,0,0,k,0,0);
+  c.fillStyle='#7fe3f5';c.fillRect(0,0,W,H);c.drawImage(bg,0,0,W,H);
+  c.beginPath();c.moveTo(0,0);for(let x=0;x<=W;x+=12)c.lineTo(x,22+3*Math.sin(x*.035+now*1.6));c.lineTo(W,0);c.fillStyle='#e4fbff8c';c.fill();
+  for(const b of deco){b.y-=.15;if(b.y<34)b.y=H;bubble(b)}
+  c.fillStyle='#0b5fb0a6';c.beginPath();c.moveTo(0,H);for(let x=0;x<=W;x+=20)c.lineTo(x,floorY(x));c.lineTo(W,H);c.fill();
+  for(const x of JETS){c.fillStyle='#0b3aa0';c.beginPath();c.roundRect(x-12,H-16,24,16,[6,6,0,0]);c.fill()}
+  const on=rings.filter(r=>r.peg).sort((a,b)=>a.n-b.n),P=Math.PI;
+  for(const r of on)ring(r,P,2*P);
+  c.drawImage(fg,0,0,W,H);
+  for(const r of on)ring(r,0,P);
+  for(const r of rings)if(!r.peg)ring(r,0,2*P);
+  bub.forEach(bubble);
+  c.fillStyle='#ffffff38';c.beginPath();c.roundRect(12,44,9,H-120,5);c.fill();
+}
+// --- commandes ---
+const BT=[$('jl'),$('jr')],KEY='anneaux-record';
+const press=(i,v)=>{if(done)v=false;held[i]=v;if(v)started=true;BT[i].classList.toggle('on',v)};
+BT.forEach((b,i)=>{
+  b.addEventListener('pointerdown',e=>{try{b.setPointerCapture(e.pointerId)}catch{}press(i,true)});
+  for(const n of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(n,()=>press(i,false));
+  b.addEventListener('contextmenu',e=>e.preventDefault());
+});
+const which=e=>e.key==='ArrowLeft'?0:e.key==='ArrowRight'?1:e.key===' '||e.key==='Enter'?BT.indexOf(document.activeElement):-1;
+addEventListener('keydown',e=>{const i=which(e);if(i>=0){e.preventDefault();if(!e.repeat)press(i,true)}});
+addEventListener('keyup',e=>{const i=which(e);if(i>=0)press(i,false)});
+addEventListener('blur',()=>{press(0,false);press(1,false)});
+function win(){
+  press(0,false);press(1,false);
+  const s=Math.round(t);let best=0;try{best=+localStorage.getItem(KEY)||0}catch{}
+  const rec=!best||s<best;if(rec)try{localStorage.setItem(KEY,s)}catch{}
+  $('score').textContent=`6 anneaux en ${s} s. `+(rec?'Meilleur temps !':`Record : ${best} s.`);
+  $('win').hidden=false;
+}
+$('dare').addEventListener('click',async()=>{
+  const m=`J'ai enfilé les 6 anneaux en ${Math.round(t)} s. À toi : ${location.origin+location.pathname.replace(/index\.html$/,'')}#${code}`;
+  try{await navigator.clipboard.writeText(m);$('msg').textContent='Défi copié, colle-le dans ta conversation.'}catch{$('msg').textContent=m}
+});
+$('again').addEventListener('click',()=>{reset();$('msg').textContent='';$('win').hidden=true});
+const size=new ResizeObserver(()=>{const p=Math.min(3,devicePixelRatio||1);cv.width=cv.clientWidth*p;cv.height=cv.clientHeight*p;draw()});
+let last=0,acc=0;
+function loop(ms){
+  acc+=Math.min(.05,(ms-last)/1000);last=ms;now=ms/1000;
+  while(acc>1/120){acc-=1/120;if(step(1/120))setTimeout(win,900)}
+  draw();$('count').textContent=`${stack} / ${N}`;$('time').textContent=`${Math.floor(t)} s`;
+  requestAnimationFrame(loop);
+}
+// --- ouverture : le code du lien déchiffre la photo, sans lui la page reste fermée ---
+const CODE='anneaux-code',keep=()=>{try{return localStorage.getItem(CODE)||''}catch{return''}};
+let code='',open=false;
+const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0));
+const clean=s=>s.trim().split('#').pop().trim();
+async function unlock(s){
+  let k;try{k=bytes(s);if(k.length!==16)throw 0}catch{return'Ce code n\'est pas bon. Vérifie que le lien est complet.'}
+  let f;try{const q=await fetch('photo.enc?v='+APP_VERSION);if(!q.ok)throw 0;f=await q.arrayBuffer()}catch{return'Impossible de charger le jeu. Vérifie ta connexion et réessaie.'}
+  try{
+    const key=await crypto.subtle.importKey('raw',k,'AES-GCM',false,['decrypt']);
+    const p=await crypto.subtle.decrypt({name:'AES-GCM',iv:f.slice(0,12)},key,f.slice(12));
+    photo.src=URL.createObjectURL(new Blob([p],{type:'image/jpeg'}));
+  }catch{return'Ce code n\'est pas bon. Vérifie que le lien est complet.'}
+  code=s;try{localStorage.setItem(CODE,s)}catch{}
+  // le code reste dans l'adresse : l'icône d'écran d'accueil le garde
+  if(location.hash.slice(1)!==s)history.replaceState(null,'','#'+s);
+  if(!open){open=true;$('lock').hidden=true;document.body.classList.remove('locked');size.observe(cv);requestAnimationFrame(m=>{last=m;loop(m)})}
+  return'';
+}
+async function enter(){
+  if(open)return;
+  const s=clean(location.hash)||keep(),e=s?await unlock(s):'';
+  if(!open){$('lock').hidden=false;$('err').textContent=e}
+}
+$('lf').addEventListener('submit',async e=>{e.preventDefault();$('err').textContent=await unlock(clean($('code').value))});
+addEventListener('hashchange',enter);
+window.APP_UPDATE_BAR_OK=()=>!open||!started||done;
+reset();enter();
+}</script>
+<script src="updates.js"></script>
+</body></html>
