@@ -40,6 +40,20 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <form id="lf"><label for="code">Lien ou code</label><input id="code" autocomplete="off" autocapitalize="off" spellcheck="false" required><button class="pill">Ouvrir le jeu</button></form><p id="err" role="alert"></p></section>
 
 <style>
+#intro{position:fixed;inset:0;z-index:4;display:grid;place-content:center;justify-items:center;gap:20px;padding:24px;text-align:center;background:radial-gradient(circle at 50% 40%,var(--bg2),var(--bg) 75%);cursor:pointer}
+#intro[hidden]{display:none}
+#intro h2{margin:0;font-size:34px;font-weight:600;line-height:1.05}
+#intro svg{width:150px;height:150px}
+#piste{width:220px;height:14px;border-radius:7px;background:#ffffff33;overflow:hidden}
+#barre{height:100%;width:0;border-radius:7px;background:#ffd21f}
+#jouer{min-height:60px;padding:0 44px;border-radius:30px;font-size:24px}
+#attente{display:grid;gap:10px;justify-items:center;min-height:60px;align-content:center}
+#attente[hidden],#jouer[hidden]{display:none}
+</style>
+<div id="intro"><svg viewBox="0 0 100 100" fill="none" stroke-width="9" stroke-linecap="round" aria-hidden="true"><path d="M12 78a38 13 0 0 1 76 0" stroke="#5fd62f"/><path d="M12 60a38 13 0 0 1 76 0" stroke="#ffd21f"/><path d="M12 42a38 13 0 0 1 76 0" stroke="#ff4b4b"/><path d="M50 14v64" stroke="#fff" stroke-width="13"/><path d="M12 78a38 13 0 0 0 76 0" stroke="#5fd62f"/><path d="M12 60a38 13 0 0 0 76 0" stroke="#ffd21f"/><path d="M12 42a38 13 0 0 0 76 0" stroke="#ff4b4b"/></svg><h2>Anneaux dans l'eau</h2>
+<div id="attente" role="status">La fanfare s'installe…<div id="piste"><div id="barre"></div></div></div><button class="pill" id="jouer" hidden>Jouer</button></div>
+
+<style>
 header{display:flex;align-items:center;gap:14px;padding:12px 16px;width:100%;max-width:520px;margin:auto auto 0}
 h1{font-size:22px;font-weight:600;line-height:1.05;margin:0;flex:1}
 header b{font-weight:600;font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -71,9 +85,9 @@ footer{text-align:center;padding:10px 16px 16px;margin:0 auto auto;max-width:520
 <footer>Appui court : petit jet. Appui long : grand jet. Puis laisse les anneaux retomber.<div id="app-updates"></div></footer>
 
 <script>
-const APP_RELEASE="1.1.0";
+const APP_RELEASE="1.1.1";
 const APP_DATE="2026-12-26";
-const APP_VERSION="202612261339";
+const APP_VERSION="202612261346";
 </script>
 <script>{
 // --- physique (monde de 360 x 440) ---
@@ -177,20 +191,37 @@ addEventListener('keyup',e=>{const i=which(e);if(i>=0)press(i,false)});
 addEventListener('blur',()=>{press(0,false);press(1,false)});
 // --- musique : L'Entrée des gladiateurs, Julius Fučík, 1897 ---
 const BOUCLE=47.1429,SON='anneaux-son';
-let son=true,ac,piste,octets;try{son=localStorage.getItem(SON)!=='0'}catch{}
-const charge=()=>octets??=fetch('musique.mp3').then(q=>q.ok?q.arrayBuffer():Promise.reject()).catch(()=>{octets=null});
-const etat=()=>$('son').setAttribute('aria-pressed',son);
-function musique(){ // à appeler depuis un geste : les navigateurs refusent le son sinon
+let son=true,ac,piste,tampon,prep,pret=false;try{son=localStorage.getItem(SON)!=='0'}catch{}
+const etat=()=>$('son').setAttribute('aria-pressed',son),pause=ms=>new Promise(f=>setTimeout(f,ms));
+const contexte=()=>ac??=new(window.AudioContext||window.webkitAudioContext)();
+const preparer=()=>prep??=(async()=>{
+  const q=await fetch('musique.mp3');if(!q.ok)throw 0;
+  const lu=q.body.getReader(),m=[];let n=0;
+  for(;;){const e=await lu.read();if(e.done)break;m.push(e.value);n+=e.value.length;$('barre').style.width=Math.min(100,n/602533*100)+'%'}
+  tampon=await contexte().decodeAudioData(await new Blob(m).arrayBuffer());
+})().catch(()=>{prep=null});
+function musique(){ // sans geste préalable, la plupart des navigateurs laissent le contexte en pause
   if(!son)return;
-  ac??=new(window.AudioContext||window.webkitAudioContext)();
-  if(ac.state!=='running')ac.resume().catch(()=>{});
-  if(piste)return;piste=true;
-  (async()=>{
-    const o=await charge();if(!o)throw 0;
-    const n=ac.createBufferSource(),v=ac.createGain();n.buffer=await ac.decodeAudioData(o.slice(0));
-    n.loop=true;n.loopStart=1;n.loopEnd=1+BOUCLE;v.gain.value=.5;n.connect(v).connect(ac.destination);n.start();
-  })().catch(()=>{piste=false});
+  if(contexte().state!=='running')ac.resume().catch(()=>{});
+  if(piste)return;
+  if(!tampon){preparer().then(()=>{if(tampon)musique()});return}
+  piste=ac.createBufferSource();const v=ac.createGain();
+  piste.buffer=tampon;piste.loop=true;piste.loopStart=1;piste.loopEnd=1+BOUCLE;v.gain.value=.5;piste.connect(v).connect(ac.destination);piste.start();
 }
+// écran de chargement : le jeu ne s'ouvre qu'avec la musique prête
+const entrer=()=>{if(!pret)return;musique();$('intro').hidden=true};
+async function ouvrir(){
+  if(son){
+    await Promise.race([preparer(),pause(20000)]); // réseau trop lent : on joue sans attendre
+    if(tampon){
+      await Promise.race([ac.resume().catch(()=>{}),pause(300)]);
+      if(ac.state!=='running'){pret=true;$('attente').hidden=true;$('jouer').hidden=false;$('jouer').focus({preventScroll:true});return}
+    }
+  }
+  pret=true;entrer();
+}
+$('intro').addEventListener('click',entrer);
+addEventListener('keydown',()=>{if(!$('intro').hidden)entrer()});
 for(const b of BT)for(const n of['pointerdown','pointerup'])b.addEventListener(n,musique);
 addEventListener('keydown',e=>{if(which(e)>=0)musique()});
 $('son').addEventListener('click',()=>{son=!son;try{localStorage.setItem(SON,son?1:0)}catch{}etat();son?musique():ac?.suspend()});
@@ -232,7 +263,7 @@ async function unlock(s){
   code=s;try{localStorage.setItem(CODE,s)}catch{}
   // le code reste dans l'adresse : l'icône d'écran d'accueil le garde
   if(location.hash.slice(1)!==s)history.replaceState(null,'','#'+s);
-  if(!open){open=true;if(son)charge();$('lock').hidden=true;document.body.classList.remove('locked');size.observe(cv);requestAnimationFrame(m=>{last=m;loop(m)})}
+  if(!open){open=true;ouvrir();$('lock').hidden=true;document.body.classList.remove('locked');size.observe(cv);requestAnimationFrame(m=>{last=m;loop(m)})}
   return'';
 }
 async function enter(){
@@ -240,7 +271,7 @@ async function enter(){
   const s=clean(location.hash)||keep(),e=s?await unlock(s):'';
   if(!open){$('lock').hidden=false;$('err').textContent=e}
 }
-$('lf').addEventListener('submit',async e=>{e.preventDefault();$('err').textContent=await unlock(clean($('code').value))});
+$('lf').addEventListener('submit',async e=>{e.preventDefault();if(son)contexte().resume().catch(()=>{});$('err').textContent=await unlock(clean($('code').value))});
 addEventListener('hashchange',enter);
 window.APP_UPDATE_BAR_OK=()=>!open||!started||done;
 reset();enter();
