@@ -21,6 +21,10 @@ node tools/photo.mjs photo.jpg <code>   # même code, nouvelle photo
 
 La photo doit être au format 1080 x 1320. Le contour de la tige (`TIGE` dans `index.html`) suit cette photo. L'historique git garde l'ancienne version chiffrée, lisible par ceux qui ont l'ancien code.
 
+## Musique
+
+*L'Entrée des gladiateurs* de Julius Fučík (1897, domaine public), jouée par `tools/musique.py` à partir de la banque de sons libre TimGM6mb. Un bouton du jeu la coupe. Pour la refaire : `python3 tools/musique.py TimGM6mb.sf2`.
+
 ## Publier une version
 
 ```

@@ -15,7 +15,8 @@ jobs:
           node-version: '22'
 
       # Aucune génération rejouable ici : photo.enc dépend d'une photo et d'un code
-      # qui ne sont volontairement pas dans ce dépôt public.
+      # qui ne sont volontairement pas dans ce dépôt public, et musique.mp3 d'une
+      # banque de sons externe (voir le README).
       # check-common.mjs n'est pas lancé : ce jeu s'ouvre avec un lien secret et non
       # avec une clé GitHub, exception décidée pour que des amis puissent jouer.
 

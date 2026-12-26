@@ -56,6 +56,7 @@ canvas{display:block;width:100%;aspect-ratio:9/11}
 .foot{height:18px;margin:-6px -6px 0;border-radius:6px 6px 14px 14px;background:linear-gradient(#1f63e0,#0b3aa0);box-shadow:0 12px 0 #00000026}
 .jet{width:84px;height:84px;border:0;border-radius:50%;background:radial-gradient(circle at 38% 32%,#fff3a0 0 8%,#ffd21f 34%,#f5b000);box-shadow:0 8px 0 #c47f00,0 11px 0 4px #a5142688}
 .jet.on{transform:translateY(6px);box-shadow:0 2px 0 #c47f00,0 5px 0 4px #a5142688}
+#son{width:46px;height:46px;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:#a5142699;color:#fff}#son[aria-pressed=true] .non,#son[aria-pressed=false] .oui{display:none}
 #win{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;background:#053c80d9;text-align:center;padding:16px}
 .alt{background:#fff;color:#0b3aa0}#msg{-webkit-user-select:text;user-select:text;overflow-wrap:anywhere;font-size:15px;max-width:300px}
 #win[hidden]{display:none}#win strong{font-size:44px;line-height:1.05;font-weight:600}
@@ -64,15 +65,15 @@ footer{text-align:center;padding:10px 16px 16px;margin:0 auto auto;max-width:520
 <main><div class="toy">
   <div class="tank"><canvas id="cv" role="img" aria-label="Bac d'eau, six anneaux et une tige"></canvas>
     <div id="win" hidden aria-live="polite"><strong>Bravo !</strong><span id="score"></span><button class="pill" id="again">Rejouer</button><button class="pill alt" id="dare">Défier un ami</button><span id="msg" aria-live="polite"></span></div></div>
-  <div class="base"><button class="jet" id="jl" aria-label="Jet de gauche"></button><button class="jet" id="jr" aria-label="Jet de droite"></button></div>
+  <div class="base"><button class="jet" id="jl" aria-label="Jet de gauche"></button><button id="son" aria-pressed="true" aria-label="Musique"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path class="oui" d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.3a8 8 0 0 1 0 11.4"/><path class="non" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><button class="jet" id="jr" aria-label="Jet de droite"></button></div>
   <div class="foot"></div>
 </div></main>
 <footer>Appui court : petit jet. Appui long : grand jet. Puis laisse les anneaux retomber.<div id="app-updates"></div></footer>
 
 <script>
-const APP_RELEASE="1.0.0";
+const APP_RELEASE="1.1.0";
 const APP_DATE="2026-12-26";
-const APP_VERSION="202612261326";
+const APP_VERSION="202612261339";
 </script>
 <script>{
 // --- physique (monde de 360 x 440) ---
@@ -174,6 +175,27 @@ const which=e=>e.key==='ArrowLeft'?0:e.key==='ArrowRight'?1:e.key===' '||e.key==
 addEventListener('keydown',e=>{const i=which(e);if(i>=0){e.preventDefault();if(!e.repeat)press(i,true)}});
 addEventListener('keyup',e=>{const i=which(e);if(i>=0)press(i,false)});
 addEventListener('blur',()=>{press(0,false);press(1,false)});
+// --- musique : L'Entrée des gladiateurs, Julius Fučík, 1897 ---
+const BOUCLE=47.1429,SON='anneaux-son';
+let son=true,ac,piste,octets;try{son=localStorage.getItem(SON)!=='0'}catch{}
+const charge=()=>octets??=fetch('musique.mp3').then(q=>q.ok?q.arrayBuffer():Promise.reject()).catch(()=>{octets=null});
+const etat=()=>$('son').setAttribute('aria-pressed',son);
+function musique(){ // à appeler depuis un geste : les navigateurs refusent le son sinon
+  if(!son)return;
+  ac??=new(window.AudioContext||window.webkitAudioContext)();
+  if(ac.state!=='running')ac.resume().catch(()=>{});
+  if(piste)return;piste=true;
+  (async()=>{
+    const o=await charge();if(!o)throw 0;
+    const n=ac.createBufferSource(),v=ac.createGain();n.buffer=await ac.decodeAudioData(o.slice(0));
+    n.loop=true;n.loopStart=1;n.loopEnd=1+BOUCLE;v.gain.value=.5;n.connect(v).connect(ac.destination);n.start();
+  })().catch(()=>{piste=false});
+}
+for(const b of BT)for(const n of['pointerdown','pointerup'])b.addEventListener(n,musique);
+addEventListener('keydown',e=>{if(which(e)>=0)musique()});
+$('son').addEventListener('click',()=>{son=!son;try{localStorage.setItem(SON,son?1:0)}catch{}etat();son?musique():ac?.suspend()});
+document.addEventListener('visibilitychange',()=>{if(ac&&son)document.hidden?ac.suspend():ac.resume().catch(()=>{})});
+etat();
 function win(){
   press(0,false);press(1,false);
   const s=Math.round(t);let best=0;try{best=+localStorage.getItem(KEY)||0}catch{}
@@ -210,7 +232,7 @@ async function unlock(s){
   code=s;try{localStorage.setItem(CODE,s)}catch{}
   // le code reste dans l'adresse : l'icône d'écran d'accueil le garde
   if(location.hash.slice(1)!==s)history.replaceState(null,'','#'+s);
-  if(!open){open=true;$('lock').hidden=true;document.body.classList.remove('locked');size.observe(cv);requestAnimationFrame(m=>{last=m;loop(m)})}
+  if(!open){open=true;if(son)charge();$('lock').hidden=true;document.body.classList.remove('locked');size.observe(cv);requestAnimationFrame(m=>{last=m;loop(m)})}
   return'';
 }
 async function enter(){
